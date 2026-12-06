@@ -493,7 +493,7 @@ Every path to either point is true, but the map now shows two systems, and count
 1. **Shared first token** once suffixes are removed. The query drops domain suffixes (`.com`, `.io`,
    `.net`, `.org`, `.app`, `.ai`) and the words `inc`, `llc`, `ltd`, `corp`, `crm`, `online`,
    `cloud`, `module`, `portal`, `suite`, `platform`, `software`, then compares the first word.
-2. **Name or alias overlap.** One point's name or any of its `aliases` equals the other's after the
+2. **Name or alias overlap.** One point's name or any of its aliases (the `aliases` column, and the `aliases` property if one is set) equals the other's after the
    same clean-up.
 3. **High name similarity.** AtlasQL has no trigram function, so run `run_audit` with
    `check: "duplicates"` (or `find_similar_points`) for near misses the first two cannot see
@@ -507,7 +507,9 @@ For `Person`, a shared first word is a first name, so a person pair counts only 
             select p.id, al from pt p
               cross join lateral jsonb_array_elements_text(
                 case when jsonb_typeof(p.properties -> 'aliases') = 'array'
-                     then p.properties -> 'aliases' else '[]'::jsonb end) as al),
+                     then p.properties -> 'aliases' else '[]'::jsonb end) as al
+            union all
+            select p.id, al from pt p cross join lateral unnest(p.aliases) as al),
 keys as (select id, btrim(regexp_replace(regexp_replace(regexp_replace(lower(raw),
            '\.(com|io|net|org|app|ai)\M', ' ', 'g'),
            '\m(inc|llc|ltd|corp|crm|online|cloud|module|portal|suite|platform|software)\M', ' ', 'g'),
@@ -518,11 +520,12 @@ select a.type, a.name as a_name, a.id as a_id, b.name as b_name, b.id as b_id,
   (select count(*) from pa where a.id in (pa.source_id, pa.target_id)) as a_paths,
   (select count(*) from pa where b.id in (pa.source_id, pa.target_id)) as b_paths,
   a.description as a_description, b.description as b_description,
-  case when jsonb_extract_path_text(a.properties, 'excused_duplicate_of') = b.id::text
-         or jsonb_extract_path_text(b.properties, 'excused_duplicate_of') = a.id::text
-       then 'excused: ' || coalesce(jsonb_extract_path_text(a.properties, 'excused_reason'),
-                                    jsonb_extract_path_text(b.properties, 'excused_reason'),
-                                    'no reason given')
+  case when nullif(btrim(coalesce(jsonb_extract_path_text(a.properties, 'excused_reason'),
+                                  jsonb_extract_path_text(b.properties, 'excused_reason'), '')), '') is not null
+        and (jsonb_extract_path_text(a.properties, 'excused_duplicate_of') = b.id::text
+          or jsonb_extract_path_text(b.properties, 'excused_duplicate_of') = a.id::text)
+       then 'excused: ' || coalesce(nullif(btrim(jsonb_extract_path_text(a.properties, 'excused_reason')), ''),
+                                    jsonb_extract_path_text(b.properties, 'excused_reason'))
        else 'open' end as status
 from keys k1 join keys k2 on k1.id < k2.id and k1.key <> ''
   and split_part(k1.key, ' ', 1) = split_part(k2.key, ' ', 1)
@@ -545,7 +548,7 @@ per path type, count source and target ids); read descriptions with `search_poin
 product from the same vendor) are *excused* with a stated reason. On either point, set
 `excused_duplicate_of` to the other point's id and `excused_reason` to one sentence. The query
 lists an excused pair with `status` = `excused: <reason>`; leave it out of the findings and list it
-once under "Excused" so a reviewer can disagree. An excused pair with no reason is still open. Only
+once under "Excused" so a reviewer can disagree. A pair with `excused_duplicate_of` but no `excused_reason` (or a blank one) is **not** excused: its `status` stays `open` and it stays a finding, because an excuse needs a stated reason. Only
 a person with authority over the model writes these properties; the audit never does.
 
 **Worked example (X is a placeholder).**
