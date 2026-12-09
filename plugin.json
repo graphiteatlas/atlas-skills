@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "graphite-atlas",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Atlas modeling skills plus the Atlas MCP server, bundled. Tools to read and write a Graphite Atlas, and the know-how to model it well.",
   "author": {
     "name": "Graphite Atlas"
