@@ -42,13 +42,9 @@ The same repository installs in ChatGPT and Codex. `plugin.json` and `mcp.json` 
 /plugin install graphite-atlas
 ```
 
-Set your token in the environment the plugin's MCP server reads:
+The plugin connects to the hosted server at `https://graphiteatlas.com/api/mcp`. No token or API key is needed.
 
-```
-export GRAPHITE_ACCESS_TOKEN=<your token from graphiteatlas.com → Profile → API Apps>
-```
-
-Restart Claude Code. You should now have the `mcp__graphite-atlas__*` tools AND the atlas skills
+Restart Claude Code, run `/mcp`, pick `graphite-atlas` and sign in through the browser (OAuth). You should now have the `mcp__graphite-atlas__*` tools AND the atlas skills
 loaded. Try `/atlas-model` then ask it to build a small process; it should consult the skills
 (type correctly, attach properly, instance vs singleton) instead of guessing.
 
