@@ -1,6 +1,6 @@
 ---
 name: atlas-auditing
-description: Use when asked to audit, review, QA, or health-check a Graphite Atlas, or before signing off on a process build, or when inheriting an atlas copied from production. Runs a fixed set of read-only checks, as AtlasQL SQL through query_atlas with run_audit and the read tools as the fallback, that detect violations of the Atlas modeling patterns (dependencies at the wrong level, resources pointing at artifacts or vendors, orphaned step membership, steps with no performer, system/vendor names baked into nodes, overloaded part_of, orphan Data Tables, execution-mode contradictions). Reports findings; does not mutate.
+description: Use when asked to audit, review, QA, or health-check a Graphite Atlas, or before signing off on a process build, or when inheriting an atlas copied from production. Runs a fixed set of read-only checks, as AtlasQL SQL through query_atlas with run_audit and the read tools as the fallback, that detect violations of the Atlas modeling patterns (dependencies at the wrong level, resources pointing at artifacts or vendors, orphaned step membership, steps with no performer, system/vendor names baked into nodes, overloaded part_of, orphan Data Tables, execution-mode contradictions, duplicate points of one type). Reports findings; does not mutate.
 ---
 
 # Atlas Audit
@@ -479,6 +479,101 @@ when no `followed_by` or `followed_by_if` path runs between any two of those tar
 Violation = one step pointing to five or more steps with no order among them. They are an any-order
 set: put them in a Process with `ordering: any`, point the step at that box once, and retire the
 individual arrows. Fewer branches are check 9's question (parallel or a mis-modelled choice).
+
+### 19. Duplicate points of one type (one thing under two names)
+
+One system, vendor, organization or person modeled as two points. Typical case: a System named for
+the product with a domain suffix ("X.com") and a second System named for the product plus a module
+("X CRM"). Both are real uses of one system; the second name only says what one team uses it for.
+Every path to either point is true, but the map now shows two systems, and counts, impact and
+"who uses X" answer half a question each.
+
+**Signals.** Two live points of the **same type** are a candidate pair when either holds:
+
+1. **Shared first token** once suffixes are removed. The query drops domain suffixes (`.com`, `.io`,
+   `.net`, `.org`, `.app`, `.ai`) and the words `inc`, `llc`, `ltd`, `corp`, `crm`, `online`,
+   `cloud`, `module`, `portal`, `suite`, `platform`, `software`, then compares the first word.
+2. **Name or alias overlap.** One point's name or any of its aliases (the `aliases` column, and the `aliases` property if one is set) equals the other's after the
+   same clean-up.
+3. **High name similarity.** AtlasQL has no trigram function, so run `run_audit` with
+   `check: "duplicates"` (or `find_similar_points`) for near misses the first two cannot see
+   (a typo, a reordered name). Keep pairs of the type under audit.
+
+For `Person`, a shared first word is a first name, so a person pair counts only on signal 2 or 3.
+
+```sql
+, names as (select id, name as raw from pt
+            union all
+            select p.id, al from pt p
+              cross join lateral jsonb_array_elements_text(
+                case when jsonb_typeof(p.properties -> 'aliases') = 'array'
+                     then p.properties -> 'aliases' else '[]'::jsonb end) as al
+            union all
+            select p.id, al from pt p cross join lateral unnest(p.aliases) as al),
+keys as (select id, btrim(regexp_replace(regexp_replace(regexp_replace(lower(raw),
+           '\.(com|io|net|org|app|ai)\M', ' ', 'g'),
+           '\m(inc|llc|ltd|corp|crm|online|cloud|module|portal|suite|platform|software)\M', ' ', 'g'),
+           '[^a-z0-9]+', ' ', 'g')) as key from names)
+select a.type, a.name as a_name, a.id as a_id, b.name as b_name, b.id as b_id,
+  case when bool_or(k1.key = k2.key) then 'same name or alias once suffixes are removed'
+       else 'shared first token' end as signal,
+  (select count(*) from pa where a.id in (pa.source_id, pa.target_id)) as a_paths,
+  (select count(*) from pa where b.id in (pa.source_id, pa.target_id)) as b_paths,
+  a.description as a_description, b.description as b_description,
+  case when nullif(btrim(coalesce(jsonb_extract_path_text(a.properties, 'excused_reason'),
+                                  jsonb_extract_path_text(b.properties, 'excused_reason'), '')), '') is not null
+        and (jsonb_extract_path_text(a.properties, 'excused_duplicate_of') = b.id::text
+          or jsonb_extract_path_text(b.properties, 'excused_duplicate_of') = a.id::text)
+       then 'excused: ' || coalesce(nullif(btrim(jsonb_extract_path_text(a.properties, 'excused_reason')), ''),
+                                    jsonb_extract_path_text(b.properties, 'excused_reason'))
+       else 'open' end as status
+from keys k1 join keys k2 on k1.id < k2.id and k1.key <> ''
+  and split_part(k1.key, ' ', 1) = split_part(k2.key, ' ', 1)
+join pt a on a.id = k1.id join pt b on b.id = k2.id and b.type = a.type
+group by a.type, a.name, a.id, a.description, a.properties,
+         b.name, b.id, b.description, b.properties
+having a.type <> 'Person' or bool_or(k1.key = k2.key)
+order by a.type, a.name, b.name
+```
+Report each pair with its type, both names and ids, the signal, **both path counts** and both
+descriptions, so a person can pick the survivor (usually the point with more paths and the
+product's plain name). Count a path once per point; `pa` is already limited to live paths.
+
+Fallback without AtlasQL: build the type map with `list_points`; within each type, clean each name
+and each alias as above and group by first word; take path counts from `search_paths` (one call
+per path type, count source and target ids); read descriptions with `search_points`. Add the
+`run_audit` `duplicates` pairs. Drop any point whose properties say `model_status: superseded`.
+
+**Excused pairs.** Two points that look alike but are different things (a product and a separate
+product from the same vendor) are *excused* with a stated reason. On either point, set
+`excused_duplicate_of` to the other point's id and `excused_reason` to one sentence. The query
+lists an excused pair with `status` = `excused: <reason>`; leave it out of the findings and list it
+once under "Excused" so a reviewer can disagree. A pair with `excused_duplicate_of` but no `excused_reason` (or a blank one) is **not** excused: its `status` stays `open` and it stays a finding, because an excuse needs a stated reason. Only
+a person with authority over the model writes these properties; the audit never does.
+
+**Worked example (X is a placeholder).**
+
+| Type | Point | Aliases | Paths |
+|---|---|---|---|
+| System | `X.com` | none | 23 |
+| System | `X CRM` | none | 2 |
+| System | `Email` | none | 9 |
+| System | `Excel` | none | 7 |
+
+- `X.com` and `X CRM` clean to `x` and `x`. Same first word and same cleaned name: **flagged**,
+  signal "same name or alias once suffixes are removed", paths 23 and 2. Survivor: `X.com`; move
+  the `X CRM` paths onto it, keep "CRM" as an alias or in the path's description, then retire the
+  duplicate.
+- `Email` and `Excel` clean to `email` and `excel`. First words differ, no alias overlap, and
+  their trigram similarity is low: **not flagged**.
+- Had `X CRM` been a different product, setting `excused_duplicate_of` and `excused_reason` on it
+  moves the pair to "Excused".
+
+Violation = two live points of one type that name one thing. Fix: merge into one point, keeping
+every incoming and outgoing path (check path types still allow the move), keep the other name as an
+alias, then retire the duplicate. **Not** a violation when they are different things; excuse them
+with a reason. Different types (a System "X" and a Vendor "X") are not this check: a
+product and its provider are two points on purpose.
 
 ## After the audit: the graph is not the deliverable
 

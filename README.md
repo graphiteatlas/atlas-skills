@@ -17,7 +17,7 @@ skills with the Atlas MCP server — tools plus the know-how to use them. See
 | `atlas-modeling` | **How should this be modeled?** The three principles, each with its anti-patterns inline, and worked examples in `atlas-modeling/references/`. |
 | `atlas-language` | **What can I say?** Point types, Path types and what may connect to what, properties, the default folders and the naming rules. |
 | `atlas-build` | **In what order?** Reading sources, choosing the unit of work, proposing the change before writing it, labelling what was inferred, writing, and reading it back. |
-| `atlas-auditing` | **What is wrong?** 18 read-only checks that catch principle violations after a build. |
+| `atlas-auditing` | **What is wrong?** 19 read-only checks that catch principle violations after a build. |
 | `atlas-completeness` | **What is missing?** Absence checks, output as an interview script grouped by who can answer. |
 
 ## How to use them
