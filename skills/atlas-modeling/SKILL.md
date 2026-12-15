@@ -88,6 +88,22 @@ not how it renders.
 Allowed in descriptions: facts with no structural home in the ontology (e.g. "primary regulator" where
 no regulates Path type exists), ILLUSTRATIVE/placeholder flags, and operational ATTACH notes.
 
+### A description describes the point
+
+A description says what the point is or does. It is specific, positive and clear to a cold reader who
+does not know the people or the source documents. It never holds:
+
+1. **Commentary on a modeling decision.** "Modeled as one step", "left out on purpose".
+2. **Commentary that is not about the point.** "The documents do not say", "not stated", "unknown to us", "we assume".
+3. **The process of building it.** Who confirmed it, which email or call, which date, a name a cold reader cannot resolve.
+4. **A list of defined values.** Tiers I to IV, statuses, categories: give each value its own point and its own description, joined by paths.
+
+Those facts have a home. Source and who said it: an `extracted_from` path to a Document with a verbatim quote, or `source_ref`.
+Inferred: `inferred: true` and a `source_ref` that starts "inferred <date>: <basis>". An open question or a gap: a question
+to the reviewer, the decision record or the change log. Never the description.
+
+A brief to an agent that drafts points for a proposal quotes this section, so the draft and the check agree.
+
 ### Property governance
 
 Do not invent a property to give explanatory prose the appearance of structure. A
