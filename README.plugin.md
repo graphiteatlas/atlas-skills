@@ -11,24 +11,28 @@ atlas-skills/                         ← plugin root
 ├── .claude-plugin/
 │   ├── plugin.json                   ← plugin manifest (name, version, description)
 │   └── marketplace.json              ← makes this repo an installable marketplace
-├── .mcp.json                         ← bundles the Atlas MCP server (graphite-mcp via npx)
-├── skills/                           ← 3 skills (auto-discovered)
+├── .mcp.json                         ← bundles the hosted Atlas MCP server
+├── skills/                           ← 7 skills (auto-discovered)
+│   ├── atlas-setup/                  ← connect an AI tool, or fix a connection
+│   ├── using-graphite-atlas/         ← what to ask, safe changes, undo
 │   ├── atlas-modeling/               ← preflight: 3 principles + anti-patterns inline
-│   │   └── references/               ← 8 deeper worked examples (read on demand, not invoked)
+│   │   └── references/               ← deeper worked examples (read on demand, not invoked)
 │   ├── atlas-language/               ← the Atlas language: type vocabulary + folders + naming
-│   └── atlas-auditing/                  ← read-only health checks (the backstop)
+│   ├── atlas-build/                  ← the order of work when building from documents
+│   ├── atlas-auditing/               ← read-only health checks (the backstop)
+│   └── atlas-completeness/           ← what is missing, as interview questions
 └── commands/                         ← optional slash-command sugar
     ├── atlas-model.md                ← /atlas-model  (preflight then model)
     └── atlas-audit.md                ← /atlas-audit  (run the health audit)
 ```
 
-**Why 3 skills, not 11:** the 8 anti-patterns used to be separate skills, but a model won't invoke a
-narrow anti-pattern skill at the exact moment it's about to violate it (not recognizing the situation
-*is* the bug). So they're folded into `atlas-modeling` as an always-present checklist, with the full
-worked examples in `references/` for depth, and `atlas-auditing` as the deterministic backstop that
-catches what prevention misses.
+**Why the anti-patterns are not separate skills:** a model won't invoke a narrow anti-pattern skill at
+the exact moment it's about to violate it (not recognizing the situation *is* the bug). So they're
+folded into `atlas-modeling` as an always-present checklist, with the full worked examples in
+`references/` for depth, and `atlas-auditing` as the deterministic backstop that catches what
+prevention misses.
 
-So one install delivers: **MCP tools + modeling know-how + two commands.**
+So one install delivers: **MCP tools + setup help + modeling know-how + two commands.**
 
 ## ChatGPT and Codex
 
